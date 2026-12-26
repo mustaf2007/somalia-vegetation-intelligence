@@ -1,0 +1,185 @@
+import json
+from datetime import datetime
+import ee
+import folium
+import pandas as pd
+import plotly.express as px
+import streamlit as st
+from streamlit_folium import st_folium
+
+st.set_page_config(page_title='Somalia Vegetation Intelligence', page_icon='🌿', layout='wide')
+START_YEAR, END_YEAR = 2001, 2025
+BASELINE_START, BASELINE_END = 2001, 2020
+NDVI_THRESHOLD, ANOMALY_THRESHOLD = 0.20, -0.10
+ANALYSIS_SCALE, NDVI_SCALE_FACTOR = 5000, 0.0001
+SEASONS = {'Gu': (4, 6), 'Deyr': (10, 12), 'Jilaal': (1, 3), 'Hagaa': (7, 9)}
+NDVI_PALETTE = ['8c510a','d8b365','f6e8c3','c7eae5','5ab4ac','01665e']
+ANOMALY_PALETTE = ['b2182b','ef8a62','f7f7f7','a6dba0','1b7837']
+TREND_PALETTE = ['b2182b','ef8a62','f7f7f7','a6dba0','1b7837']
+
+def initialize_ee():
+    try:
+        raw = st.secrets['GEE_SERVICE_ACCOUNT_JSON']
+        project = st.secrets['GEE_PROJECT']
+        info = json.loads(raw)
+        credentials = ee.ServiceAccountCredentials(info['client_email'], key_data=info['private_key'])
+        ee.Initialize(credentials=credentials, project=project)
+    except Exception as exc:
+        st.error('Earth Engine authentication failed. Configure GEE_PROJECT and GEE_SERVICE_ACCOUNT_JSON in Streamlit Secrets. ' + str(exc))
+        st.stop()
+
+def prepare_modis(image):
+    ndvi = image.select('NDVI').multiply(NDVI_SCALE_FACTOR).rename('NDVI')
+    good = image.select('DetailedQA').bitwiseAnd(3).eq(0)
+    return ndvi.updateMask(good).copyProperties(image, ['system:time_start'])
+
+def get_assets():
+    fc = ee.FeatureCollection('USDOS/LSIB_SIMPLE/2017').filter(ee.Filter.eq('country_na','Somalia'))
+    geom = fc.geometry()
+    collection = ee.ImageCollection('MODIS/061/MOD13Q1').filterDate(f'{START_YEAR}-01-01',f'{END_YEAR+1}-01-01').filterBounds(geom).map(prepare_modis)
+    return fc, geom, collection
+
+def seasonal_image(collection, geom, year, season):
+    sm, em = SEASONS[season]
+    start = ee.Date.fromYMD(int(year), sm, 1)
+    end = ee.Date.fromYMD(int(year), em, 1).advance(1,'month')
+    subset = collection.filterDate(start,end)
+    return subset.median().rename('NDVI').clip(geom), subset.size()
+
+def seasonal_baseline(collection, geom, season):
+    sm, em = SEASONS[season]
+    years = ee.List.sequence(BASELINE_START,BASELINE_END)
+    def image_for_year(y):
+        start = ee.Date.fromYMD(ee.Number(y),sm,1)
+        end = ee.Date.fromYMD(ee.Number(y),em,1).advance(1,'month')
+        return collection.filterDate(start,end).median().rename('NDVI')
+    return ee.ImageCollection.fromImages(years.map(image_for_year)).median().clip(geom)
+
+def region_mean(image, geom, band):
+    return image.select(band).reduceRegion(ee.Reducer.mean(),geom,ANALYSIS_SCALE,maxPixels=1e13,tileScale=4).get(band).getInfo()
+
+def area_km2(mask, geom):
+    area = ee.Image.pixelArea().divide(1e6).updateMask(mask).rename('area')
+    value = area.reduceRegion(ee.Reducer.sum(),geom,ANALYSIS_SCALE,maxPixels=1e13,tileScale=4).get('area').getInfo()
+    return 0.0 if value is None else value
+
+def add_ee_layer(m, image, vis, name):
+    url = ee.Image(image).getMapId(vis)['tile_fetcher'].url_format
+    folium.TileLayer(tiles=url,attr='Google Earth Engine',name=name,overlay=True,control=True).add_to(m)
+
+@st.cache_data(ttl=3600,show_spinner='Calculating seasonal time series in Earth Engine…')
+def seasonal_series(season):
+    sm, em = SEASONS[season]
+    geom = ee.FeatureCollection('USDOS/LSIB_SIMPLE/2017').filter(ee.Filter.eq('country_na','Somalia')).geometry()
+    source = ee.ImageCollection('MODIS/061/MOD13Q1').filterBounds(geom).map(prepare_modis)
+    def make_feature(y):
+        start = ee.Date.fromYMD(y,sm,1)
+        end = ee.Date.fromYMD(y,em,1).advance(1,'month')
+        img = source.filterDate(start,end).median().rename('NDVI')
+        mean = img.reduceRegion(ee.Reducer.mean(),geom,ANALYSIS_SCALE,maxPixels=1e13,tileScale=4).get('NDVI')
+        return ee.Feature(None,{'year':y,'mean_ndvi':mean})
+    fc = ee.FeatureCollection(ee.List.sequence(START_YEAR,END_YEAR).map(make_feature))
+    return pd.DataFrame([{'Year':f['properties']['year'],'Mean NDVI':f['properties'].get('mean_ndvi')} for f in fc.getInfo()['features']])
+
+initialize_ee()
+somalia_fc, somalia, modis = get_assets()
+st.markdown('<style>.block-container{padding-top:2rem}[data-testid="stMetric"]{background:#f4f8f4;border:1px solid #e1eae1;padding:12px 14px;border-radius:12px}</style>',unsafe_allow_html=True)
+st.title('🌿 Somalia Vegetation Intelligence')
+st.caption('Satellite-based assessment of vegetation health, seasonal variability and long-term NDVI trends · 2001–2025')
+st.caption('Google Earth Engine · MODIS MOD13Q1 Collection 6.1')
+with st.sidebar:
+    st.header('Analysis controls')
+    year = st.selectbox('Analysis year',list(range(END_YEAR,START_YEAR-1,-1)))
+    season = st.selectbox('Season',list(SEASONS))
+    map_type = st.selectbox('Map layer',['Seasonal NDVI','NDVI anomaly','Low NDVI screening','Negative anomaly'])
+    show_trend = st.checkbox('Overlay long-term vegetation trend',False)
+    st.divider()
+    st.write(f'Study period: {START_YEAR}–{END_YEAR}')
+    st.write(f'Seasonal baseline: {BASELINE_START}–{BASELINE_END}')
+    st.write(f'Analysis scale: {ANALYSIS_SCALE:,} m')
+    st.write('Low NDVI screen: < 0.20 | Negative anomaly: < -0.10')
+season_img, obs_obj = seasonal_image(modis,somalia,year,season)
+baseline = seasonal_baseline(modis,somalia,season)
+anomaly = season_img.subtract(baseline).rename('NDVI_anomaly')
+low_mask = season_img.lt(NDVI_THRESHOLD).selfMask()
+negative_mask = anomaly.lt(ANOMALY_THRESHOLD).selfMask()
+with st.spinner('Calculating national indicators in Earth Engine…'):
+    mean_ndvi = region_mean(season_img,somalia,'NDVI')
+    mean_anomaly = region_mean(anomaly,somalia,'NDVI_anomaly')
+    low_area = area_km2(season_img.lt(NDVI_THRESHOLD),somalia)
+    negative_area = area_km2(anomaly.lt(ANOMALY_THRESHOLD),somalia)
+    obs = obs_obj.getInfo()
+c1,c2,c3,c4 = st.columns(4)
+c1.metric('Mean seasonal NDVI','N/A' if mean_ndvi is None else f'{mean_ndvi:.3f}')
+c2.metric('Mean NDVI anomaly','N/A' if mean_anomaly is None else f'{mean_anomaly:+.3f}')
+c3.metric('Low-NDVI area',f'{low_area:,.0f} km²')
+c4.metric('Seasonal observations',f'{obs:,}')
+overview, seasonal_tab, trend_tab, method_tab = st.tabs(['Overview & map','Seasonal analysis','Long-term trends','Methodology'])
+with overview:
+    left,right = st.columns([1.7,1])
+    with left:
+        st.subheader(f'{season} vegetation conditions · {year}')
+        m = folium.Map(location=[5,46],zoom_start=5,tiles='CartoDB positron',control_scale=True)
+        folium.GeoJson(somalia_fc.getInfo(),name='Somalia boundary',style_function=lambda f:{'color':'#26352a','weight':1.5,'fillOpacity':0}).add_to(m)
+        if map_type == 'Seasonal NDVI': add_ee_layer(m,season_img,{'min':0,'max':0.8,'palette':NDVI_PALETTE},'Seasonal NDVI')
+        elif map_type == 'NDVI anomaly': add_ee_layer(m,anomaly,{'min':-0.3,'max':0.3,'palette':ANOMALY_PALETTE},'Seasonal NDVI anomaly')
+        elif map_type == 'Low NDVI screening': add_ee_layer(m,low_mask,{'min':0,'max':1,'palette':['e31a1c']},'NDVI below 0.20')
+        else: add_ee_layer(m,negative_mask,{'min':0,'max':1,'palette':['b2182b']},'Anomaly below -0.10')
+        if show_trend:
+            ys = ee.List.sequence(START_YEAR,END_YEAR)
+            def pair(y):
+                annual = modis.filter(ee.Filter.calendarRange(y,y,'year')).median().rename('NDVI').toFloat()
+                return ee.Image.constant(y).rename('year').toFloat().addBands(annual)
+            coll = ee.ImageCollection.fromImages(ys.map(pair))
+            fit = coll.select(['year','NDVI']).reduce(ee.Reducer.linearFit())
+            slope = fit.select('scale').updateMask(coll.select('NDVI').count().gte(15)).clip(somalia)
+            add_ee_layer(m,slope,{'min':-0.005,'max':0.005,'palette':TREND_PALETTE},'Annual NDVI trend')
+        folium.LayerControl(collapsed=False).add_to(m)
+        st_folium(m,height=560,use_container_width=True)
+    with right:
+        st.subheader('Vegetation screening indicators')
+        st.write(f'**Area below NDVI 0.20:** {low_area:,.0f} km²')
+        st.write(f'**Area below anomaly -0.10:** {negative_area:,.0f} km²')
+        st.write(f'**Baseline:** {BASELINE_START}–{BASELINE_END} {season} median')
+        st.info('These indicators screen vegetation conditions; they do not directly measure drought, crop failure, production or food insecurity.')
+        selected = pd.DataFrame([{'year':year,'season':season,'mean_ndvi':mean_ndvi,'mean_ndvi_anomaly':mean_anomaly,'low_ndvi_area_km2':low_area,'negative_anomaly_area_km2':negative_area,'observations':obs}])
+        st.download_button('Download selected indicators (CSV)',selected.to_csv(index=False),f'somalia_{year}_{season}_indicators.csv','text/csv')
+with seasonal_tab:
+    st.subheader(f'National {season} NDVI time series')
+    df = seasonal_series(season)
+    fig = px.line(df,x='Year',y='Mean NDVI',markers=True,title=f'{season} mean NDVI across Somalia ({START_YEAR}–{END_YEAR})')
+    fig.update_layout(height=430,yaxis_title='Mean NDVI')
+    st.plotly_chart(fig,use_container_width=True)
+    st.dataframe(df,use_container_width=True,hide_index=True)
+    st.download_button('Download seasonal time series (CSV)',df.to_csv(index=False),f'somalia_{season.lower()}_ndvi_timeseries.csv','text/csv')
+with trend_tab:
+    st.subheader('Pixel-level annual vegetation trend')
+    ys = ee.List.sequence(START_YEAR,END_YEAR)
+    def pair(y):
+        annual = modis.filter(ee.Filter.calendarRange(y,y,'year')).median().rename('NDVI').toFloat()
+        return ee.Image.constant(y).rename('year').toFloat().addBands(annual)
+    coll = ee.ImageCollection.fromImages(ys.map(pair))
+    fit = coll.select(['year','NDVI']).reduce(ee.Reducer.linearFit())
+    slope = fit.select('scale').rename('annual_NDVI_trend').updateMask(coll.select('NDVI').count().gte(15)).clip(somalia)
+    with st.spinner('Calculating trend statistics…'):
+        mean_slope = region_mean(slope,somalia,'annual_NDVI_trend')
+        pos_ha = area_km2(slope.gt(0),somalia)*100
+        neg_ha = area_km2(slope.lt(0),somalia)*100
+    a,b,c = st.columns(3)
+    a.metric('Mean annual NDVI trend','N/A' if mean_slope is None else f'{mean_slope:+.6f}')
+    b.metric('Positive trend area',f'{pos_ha:,.0f} ha')
+    c.metric('Negative trend area',f'{neg_ha:,.0f} ha')
+    tm = folium.Map(location=[5,46],zoom_start=5,tiles='CartoDB positron')
+    folium.GeoJson(somalia_fc.getInfo(),name='Somalia boundary',style_function=lambda f:{'color':'#26352a','weight':1.5,'fillOpacity':0}).add_to(tm)
+    add_ee_layer(tm,slope,{'min':-0.005,'max':0.005,'palette':TREND_PALETTE},'Annual NDVI trend')
+    folium.LayerControl().add_to(tm)
+    st_folium(tm,height=520,use_container_width=True)
+    st.caption('Slope is annual NDVI change per year. Trends are descriptive, not significance tests; positive and negative area estimates may not sum to total national area.')
+    out = pd.DataFrame([{'period':'2001–2025','mean_annual_ndvi_trend':mean_slope,'positive_trend_area_ha':pos_ha,'negative_trend_area_ha':neg_ha,'minimum_valid_annual_observations':15}])
+    st.download_button('Download trend statistics (CSV)',out.to_csv(index=False),'somalia_vegetation_trend_statistics.csv','text/csv')
+with method_tab:
+    st.subheader('Data and methodology')
+    st.markdown('**Satellite product:** MODIS Terra Vegetation Indices MOD13Q1 Collection 6.1 (`MODIS/061/MOD13Q1`).\n\n**Boundary:** USDOS LSIB Simple 2017 (`USDOS/LSIB_SIMPLE/2017`), filtered to Somalia.\n\n**Period:** 2001–2025; seasonal baseline 2001–2020.\n\n**NDVI:** scaled by 0.0001; `DetailedQA` bits 0–1 are filtered to good quality.\n\n**Seasons:** Gu (Apr–Jun), Deyr (Oct–Dec), Jilaal (Jan–Mar), Hagaa (Jul–Sep). These are calendar-based approximations.\n\n**Anomaly:** selected-year seasonal median minus same-season 2001–2020 median.\n\n**Trend:** pixel-wise linear regression of annual median NDVI against year; minimum 15 valid annual observations.\n\n**Area estimates:** pixel area reduced at 5 km scale; approximate and sensitive to masking and projection.')
+    st.warning('NDVI is a vegetation greenness/activity indicator, not direct evidence of drought, crop failure, land degradation or food insecurity. Trend estimates are descriptive and have not been tested for statistical significance.')
+st.divider()
+st.caption(f'Somalia Vegetation Intelligence · Google Earth Engine Data Catalog · {datetime.utcnow():%Y-%m-%d %H:%M UTC}')
