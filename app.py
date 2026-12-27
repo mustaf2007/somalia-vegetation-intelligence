@@ -119,7 +119,7 @@ with overview:
     left,right = st.columns([1.7,1])
     with left:
         st.subheader(f'{season} vegetation conditions · {year}')
-        m = folium.Map(location=[5,46],zoom_start=5,tiles='CartoDB positron',control_scale=True)
+        m = folium.Map(location=[5,46],zoom_start=5,tiles='OpenStreetMap',control_scale=True)
         folium.GeoJson(somalia_fc.getInfo(),name='Somalia boundary',style_function=lambda f:{'color':'#26352a','weight':1.5,'fillOpacity':0}).add_to(m)
         if map_type == 'Seasonal NDVI': add_ee_layer(m,season_img,{'min':0,'max':0.8,'palette':NDVI_PALETTE},'Seasonal NDVI')
         elif map_type == 'NDVI anomaly': add_ee_layer(m,anomaly,{'min':-0.3,'max':0.3,'palette':ANOMALY_PALETTE},'Seasonal NDVI anomaly')
@@ -169,7 +169,7 @@ with trend_tab:
     a.metric('Mean annual NDVI trend','N/A' if mean_slope is None else f'{mean_slope:+.6f}')
     b.metric('Positive trend area',f'{pos_ha:,.0f} ha')
     c.metric('Negative trend area',f'{neg_ha:,.0f} ha')
-    tm = folium.Map(location=[5,46],zoom_start=5,tiles='CartoDB positron')
+    tm = folium.Map(location=[5,46],zoom_start=5,tiles='OpenStreetMap')
     folium.GeoJson(somalia_fc.getInfo(),name='Somalia boundary',style_function=lambda f:{'color':'#26352a','weight':1.5,'fillOpacity':0}).add_to(tm)
     add_ee_layer(tm,slope,{'min':-0.005,'max':0.005,'palette':TREND_PALETTE},'Annual NDVI trend')
     folium.LayerControl().add_to(tm)
