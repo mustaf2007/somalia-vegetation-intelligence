@@ -132,6 +132,13 @@ div[data-testid="stVerticalBlockBorderWrapper"]{{border-radius:16px}}
 hr{{border-color:var(--line)}}
 [data-testid="stSelectbox"]>div>div,[data-testid="stMultiSelect"]>div>div{{border-radius:10px}}
 .hero-panel{{background:linear-gradient(115deg,{theme['panel']} 0%,{theme['metric']} 100%);border:1px solid var(--line);border-radius:20px;padding:22px 26px;margin:0 0 22px 0;box-shadow:0 8px 24px rgba(25,50,40,.045)}}
+.hero-brand{{display:flex;align-items:center;gap:24px;min-height:150px}}
+.somalia-mark{{width:112px;min-width:112px;height:142px;display:flex;align-items:center;justify-content:center;padding:8px;border-radius:18px;background:var(--metric);border:1px solid var(--line)}}
+.somalia-mark svg{{width:100%;height:100%;filter:drop-shadow(0 5px 8px rgba(18,90,54,.18))}}
+.hero-copy{{min-width:0}}
+.hero-copy h1{{font-size:clamp(1.65rem,3vw,2.45rem);line-height:1.12;color:var(--ink)}}
+@media(max-width:640px){{.hero-brand{{align-items:flex-start;gap:14px}}.somalia-mark{{width:70px;min-width:70px;height:100px;padding:5px}}.hero-panel{{padding:16px}}}}
+
 .hero-kicker{{font-size:.76rem;text-transform:uppercase;letter-spacing:.13em;font-weight:800;color:var(--accent);margin-bottom:8px}}
 .hero-subtitle{{color:var(--muted);font-size:1rem;margin-top:6px}}
 .hero-meta{{display:inline-block;background:var(--metric);border:1px solid var(--line);padding:6px 10px;border-radius:999px;font-size:.78rem;color:var(--muted);margin:12px 6px 0 0}}
@@ -139,10 +146,29 @@ hr{{border-color:var(--line)}}
 """,unsafe_allow_html=True)
 st.markdown("""
 <div class="hero-panel">
-  <div class="hero-kicker">Earth observation · Somalia · 2001–2025</div>
-  <h1 style="margin:0">🌿 Somalia Vegetation Intelligence</h1>
-  <div class="hero-subtitle">A national satellite monitoring workspace for vegetation health, seasonal variability and long-term NDVI trends.</div>
-  <span class="hero-meta">Google Earth Engine</span><span class="hero-meta">MODIS MOD13Q1 · Collection 6.1</span><span class="hero-meta">25-year study period</span>
+  <div class="hero-brand">
+    <div class="somalia-mark" aria-label="Stylised map silhouette of Somalia">
+      <svg viewBox="0 0 150 190" role="img" aria-hidden="true">
+        <defs>
+          <linearGradient id="somaliaGreen" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#8bd66a"/>
+            <stop offset="100%" stop-color="#168653"/>
+          </linearGradient>
+        </defs>
+        <path d="M43 8 L62 15 L75 9 L91 18 L101 34 L116 42 L109 57 L119 68 L112 84 L103 98 L96 116 L86 135 L77 153 L65 174 L55 185 L48 168 L42 148 L35 132 L29 115 L22 98 L17 81 L12 65 L17 51 L26 38 L31 23 Z"
+          fill="url(#somaliaGreen)" stroke="#b8ed9c" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M43 8 L62 15 L75 9 L91 18 L101 34 L116 42" fill="none" stroke="#d8f6c8" stroke-width="2" stroke-linecap="round"/>
+        <path d="M31 83 Q55 96 88 91 M39 119 Q58 128 78 122" fill="none" stroke="#d8f6c8" stroke-opacity=".55" stroke-width="1.5"/>
+        <circle cx="62" cy="105" r="4" fill="#f4f9dc"/>
+      </svg>
+    </div>
+    <div class="hero-copy">
+      <div class="hero-kicker">Earth observation · Somalia · 2001–2025</div>
+      <h1 style="margin:0">Somalia Vegetation Intelligence</h1>
+      <div class="hero-subtitle">A national satellite monitoring workspace for vegetation health, seasonal variability and long-term NDVI trends.</div>
+      <span class="hero-meta">Google Earth Engine</span><span class="hero-meta">MODIS MOD13Q1 · Collection 6.1</span><span class="hero-meta">25-year study period</span>
+    </div>
+  </div>
 </div>
 """,unsafe_allow_html=True)
 with st.sidebar:
