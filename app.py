@@ -67,6 +67,21 @@ def add_ee_layer(m, image, vis, name):
     url = ee.Image(image).getMapId(vis)['tile_fetcher'].url_format
     folium.TileLayer(tiles=url,attr='Google Earth Engine',name=name,overlay=True,control=True).add_to(m)
 
+def add_map_legend(m, title, colors, left_label, right_label, note=None):
+    gradient = ','.join(colors)
+    note_html = f'<div style="margin-top:5px;color:#52616b;font-size:11px">{note}</div>' if note else ''
+    legend_html = f"""
+    <div style="position:fixed;bottom:28px;left:48px;z-index:9999;background:rgba(255,255,255,.96);
+    padding:10px 12px;border:1px solid #cbd5d1;border-radius:8px;box-shadow:0 1px 5px rgba(0,0,0,.18);
+    width:245px;font-family:Arial,sans-serif;color:#20312a">
+      <div style="font-size:12px;font-weight:700;margin-bottom:7px">{title}</div>
+      <div style="height:12px;border-radius:4px;background:linear-gradient(to right,{gradient})"></div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;margin-top:5px">
+        <span>{left_label}</span><span>{right_label}</span>
+      </div>{note_html}
+    </div>"""
+    m.get_root().html.add_child(folium.Element(legend_html))
+
 @st.cache_data(ttl=3600,show_spinner='Calculating seasonal time series in Earth Engine…')
 def seasonal_series(season):
     sm, em = SEASONS[season]
@@ -83,7 +98,16 @@ def seasonal_series(season):
 
 initialize_ee()
 somalia_fc, somalia, modis = get_assets()
-st.markdown('<style>.block-container{padding-top:2rem}[data-testid="stMetric"]{background:#f4f8f4;border:1px solid #e1eae1;padding:12px 14px;border-radius:12px}</style>',unsafe_allow_html=True)
+st.markdown("""
+<style>
+.block-container{padding-top:1.6rem;padding-bottom:2rem}
+[data-testid="stMetric"]{background:#f4f8f4;border:1px solid #dce7df;padding:15px 16px;border-radius:12px;min-height:112px}
+[data-testid="stMetric"] label,[data-testid="stMetricLabel"],[data-testid="stMetricLabel"] p{color:#405248!important;font-weight:600!important}
+[data-testid="stMetricValue"],[data-testid="stMetricValue"] div{color:#173b2b!important;font-weight:750!important}
+[data-testid="stMetricDelta"],[data-testid="stMetricDelta"] div{color:#405248!important}
+[data-testid="stTabs"] button{font-weight:600}
+</style>
+""",unsafe_allow_html=True)
 st.title('🌿 Somalia Vegetation Intelligence')
 st.caption('Satellite-based assessment of vegetation health, seasonal variability and long-term NDVI trends · 2001–2025')
 st.caption('Google Earth Engine · MODIS MOD13Q1 Collection 6.1')
@@ -125,6 +149,14 @@ with overview:
         elif map_type == 'NDVI anomaly': add_ee_layer(m,anomaly,{'min':-0.3,'max':0.3,'palette':ANOMALY_PALETTE},'Seasonal NDVI anomaly')
         elif map_type == 'Low NDVI screening': add_ee_layer(m,low_mask,{'min':0,'max':1,'palette':['e31a1c']},'NDVI below 0.20')
         else: add_ee_layer(m,negative_mask,{'min':0,'max':1,'palette':['b2182b']},'Anomaly below -0.10')
+        if map_type == 'Seasonal NDVI':
+            add_map_legend(m,'Seasonal NDVI',NDVI_PALETTE,'Lower greenness','Higher greenness','NDVI scale: 0.0 to 0.8')
+        elif map_type == 'NDVI anomaly':
+            add_map_legend(m,'Seasonal NDVI anomaly',ANOMALY_PALETTE,'Below baseline','Above baseline','Anomaly range: -0.30 to +0.30')
+        elif map_type == 'Low NDVI screening':
+            add_map_legend(m,'Low NDVI screening',['#e31a1c','#e31a1c'],'Not screened','NDVI < 0.20','Red pixels meet the low-NDVI threshold')
+        else:
+            add_map_legend(m,'Negative NDVI anomaly',['#b2182b','#b2182b'],'Not screened','Anomaly < -0.10','Red pixels meet the negative-anomaly threshold')
         if show_trend:
             ys = ee.List.sequence(START_YEAR,END_YEAR)
             def pair(y):
@@ -172,6 +204,7 @@ with trend_tab:
     tm = folium.Map(location=[5,46],zoom_start=5,tiles='OpenStreetMap')
     folium.GeoJson(somalia_fc.getInfo(),name='Somalia boundary',style_function=lambda f:{'color':'#26352a','weight':1.5,'fillOpacity':0}).add_to(tm)
     add_ee_layer(tm,slope,{'min':-0.005,'max':0.005,'palette':TREND_PALETTE},'Annual NDVI trend')
+    add_map_legend(tm,'Annual NDVI trend',TREND_PALETTE,'Declining','Increasing','Slope: -0.005 to +0.005 NDVI/year')
     folium.LayerControl().add_to(tm)
     st_folium(tm,height=520,use_container_width=True)
     st.caption('Slope is annual NDVI change per year. Trends are descriptive, not significance tests; positive and negative area estimates may not sum to total national area.')
