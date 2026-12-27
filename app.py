@@ -98,19 +98,53 @@ def seasonal_series(season):
 
 initialize_ee()
 somalia_fc, somalia, modis = get_assets()
-st.markdown("""
+THEMES = {
+    'Forest': {'bg':'#f3f7f3','panel':'#ffffff','sidebar':'#e8f0e8','text':'#173b2b','muted':'#587064','accent':'#218653','border':'#d5e4d8','metric':'#edf6ef'},
+    'Ocean': {'bg':'#f1f6fb','panel':'#ffffff','sidebar':'#e5eef7','text':'#15334b','muted':'#58738a','accent':'#1677b8','border':'#d2e1ed','metric':'#eaf4fb'},
+    'Sand': {'bg':'#faf6ef','panel':'#fffdf8','sidebar':'#f0e8d9','text':'#4b3825','muted':'#806b50','accent':'#b77932','border':'#e8dcc8','metric':'#f7efe2'},
+    'Midnight': {'bg':'#101a22','panel':'#172630','sidebar':'#14212b','text':'#e7f1f5','muted':'#a6bac4','accent':'#50c5a5','border':'#2d4653','metric':'#1c303b'}
+}
+with st.sidebar:
+    st.header('Display settings')
+    theme_name = st.selectbox('Colour theme', list(THEMES), index=0)
+theme = THEMES[theme_name]
+st.markdown(f"""
 <style>
-.block-container{padding-top:1.6rem;padding-bottom:2rem}
-[data-testid="stMetric"]{background:#f4f8f4;border:1px solid #dce7df;padding:15px 16px;border-radius:12px;min-height:112px}
-[data-testid="stMetric"] label,[data-testid="stMetricLabel"],[data-testid="stMetricLabel"] p{color:#405248!important;font-weight:600!important}
-[data-testid="stMetricValue"],[data-testid="stMetricValue"] div{color:#173b2b!important;font-weight:750!important}
-[data-testid="stMetricDelta"],[data-testid="stMetricDelta"] div{color:#405248!important}
-[data-testid="stTabs"] button{font-weight:600}
+:root{{--app-bg:{theme['bg']};--panel:{theme['panel']};--sidebar:{theme['sidebar']};--ink:{theme['text']};--muted:{theme['muted']};--accent:{theme['accent']};--line:{theme['border']};--metric:{theme['metric']}}}
+.stApp{{background:var(--app-bg);color:var(--ink)}}
+[data-testid="stHeader"]{{background:transparent}}
+.block-container{{max-width:1600px;padding-top:1.5rem;padding-bottom:3rem}}
+section[data-testid="stSidebar"]{{background:var(--sidebar);border-right:1px solid var(--line)}}
+section[data-testid="stSidebar"] *{{color:var(--ink)}}
+h1,h2,h3,h4,p,label,span,div{{color:inherit}}
+h1{{font-weight:800;letter-spacing:-.035em}}
+h2,h3{{letter-spacing:-.02em}}
+[data-testid="stMetric"]{{background:var(--metric);border:1px solid var(--line);padding:18px 18px;border-radius:16px;min-height:118px;box-shadow:0 5px 18px rgba(25,50,40,.055)}}
+[data-testid="stMetricLabel"],[data-testid="stMetricLabel"] p{{color:var(--muted)!important;font-weight:650!important;font-size:.86rem!important}}
+[data-testid="stMetricValue"],[data-testid="stMetricValue"] div{{color:var(--ink)!important;font-weight:800!important;font-size:1.8rem!important}}
+[data-testid="stTabs"]{{border-bottom:1px solid var(--line)}}
+[data-testid="stTabs"] button{{font-weight:650;padding-top:.8rem;padding-bottom:.8rem}}
+[data-testid="stTabs"] button[aria-selected="true"]{{color:var(--accent)!important;border-bottom-color:var(--accent)!important}}
+.stButton>button,.stDownloadButton>button{{border-radius:10px;border:1px solid var(--accent);font-weight:650;transition:all .18s ease}}
+.stButton>button:hover,.stDownloadButton>button:hover{{border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}}
+div[data-testid="stAlert"]{{border-radius:13px}}
+div[data-testid="stVerticalBlockBorderWrapper"]{{border-radius:16px}}
+hr{{border-color:var(--line)}}
+[data-testid="stSelectbox"]>div>div,[data-testid="stMultiSelect"]>div>div{{border-radius:10px}}
+.hero-panel{{background:linear-gradient(115deg,{theme['panel']} 0%,{theme['metric']} 100%);border:1px solid var(--line);border-radius:20px;padding:22px 26px;margin:0 0 22px 0;box-shadow:0 8px 24px rgba(25,50,40,.045)}}
+.hero-kicker{{font-size:.76rem;text-transform:uppercase;letter-spacing:.13em;font-weight:800;color:var(--accent);margin-bottom:8px}}
+.hero-subtitle{{color:var(--muted);font-size:1rem;margin-top:6px}}
+.hero-meta{{display:inline-block;background:var(--metric);border:1px solid var(--line);padding:6px 10px;border-radius:999px;font-size:.78rem;color:var(--muted);margin:12px 6px 0 0}}
 </style>
 """,unsafe_allow_html=True)
-st.title('🌿 Somalia Vegetation Intelligence')
-st.caption('Satellite-based assessment of vegetation health, seasonal variability and long-term NDVI trends · 2001–2025')
-st.caption('Google Earth Engine · MODIS MOD13Q1 Collection 6.1')
+st.markdown("""
+<div class="hero-panel">
+  <div class="hero-kicker">Earth observation · Somalia · 2001–2025</div>
+  <h1 style="margin:0">🌿 Somalia Vegetation Intelligence</h1>
+  <div class="hero-subtitle">A national satellite monitoring workspace for vegetation health, seasonal variability and long-term NDVI trends.</div>
+  <span class="hero-meta">Google Earth Engine</span><span class="hero-meta">MODIS MOD13Q1 · Collection 6.1</span><span class="hero-meta">25-year study period</span>
+</div>
+""",unsafe_allow_html=True)
 with st.sidebar:
     st.header('Analysis controls')
     year = st.selectbox('Analysis year',list(range(END_YEAR,START_YEAR-1,-1)))
