@@ -148,19 +148,7 @@ st.markdown("""
 <div class="hero-panel">
   <div class="hero-brand">
     <div class="somalia-mark" aria-label="Stylised map silhouette of Somalia">
-      <svg viewBox="0 0 150 190" role="img" aria-hidden="true">
-        <defs>
-          <linearGradient id="somaliaGreen" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#8bd66a"/>
-            <stop offset="100%" stop-color="#168653"/>
-          </linearGradient>
-        </defs>
-        <path d="M43 8 L62 15 L75 9 L91 18 L101 34 L116 42 L109 57 L119 68 L112 84 L103 98 L96 116 L86 135 L77 153 L65 174 L55 185 L48 168 L42 148 L35 132 L29 115 L22 98 L17 81 L12 65 L17 51 L26 38 L31 23 Z"
-          fill="url(#somaliaGreen)" stroke="#b8ed9c" stroke-width="2.5" stroke-linejoin="round"/>
-        <path d="M43 8 L62 15 L75 9 L91 18 L101 34 L116 42" fill="none" stroke="#d8f6c8" stroke-width="2" stroke-linecap="round"/>
-        <path d="M31 83 Q55 96 88 91 M39 119 Q58 128 78 122" fill="none" stroke="#d8f6c8" stroke-opacity=".55" stroke-width="1.5"/>
-        <circle cx="62" cy="105" r="4" fill="#f4f9dc"/>
-      </svg>
+      <svg viewBox="0 0 568 668" role="img" aria-hidden="true" preserveAspectRatio="xMidYMid meet"><path d="M 511 58 L 503 58 L 489 52 L 485 53 L 481 57 L 480 62 L 468 72 L 455 73 L 453 76 L 450 74 L 438 75 L 428 82 L 408 86 L 400 86 L 398 84 L 386 84 L 369 91 L 359 90 L 352 92 L 343 89 L 337 89 L 331 91 L 309 105 L 300 108 L 291 108 L 286 105 L 267 106 L 264 104 L 259 104 L 244 116 L 236 116 L 226 122 L 220 128 L 205 129 L 197 127 L 186 117 L 180 114 L 178 109 L 151 80 L 148 79 L 146 76 L 142 78 L 131 98 L 132 110 L 141 139 L 150 143 L 153 146 L 152 159 L 158 171 L 173 174 L 188 185 L 316 223 L 376 224 L 236 359 L 179 360 L 171 365 L 160 367 L 154 370 L 151 373 L 149 379 L 141 385 L 127 392 L 113 394 L 99 401 L 91 411 L 53 446 L 52 621 L 83 648 L 121 606 L 126 596 L 137 587 L 144 585 L 146 581 L 152 577 L 179 549 L 185 547 L 220 512 L 241 497 L 260 492 L 326 436 L 369 389 L 373 378 L 398 346 L 403 338 L 403 333 L 405 329 L 419 311 L 421 295 L 443 254 L 452 243 L 448 238 L 449 231 L 458 222 L 462 222 L 466 218 L 480 191 L 495 171 L 494 160 L 498 151 L 498 143 L 495 138 L 507 119 L 507 112 L 503 105 L 503 102 L 505 97 L 511 90 L 506 89 L 503 86 L 503 84 L 505 81 L 507 69 L 513 60 Z" fill="#005b43" stroke="#b8ed9c" stroke-width="3" stroke-linejoin="round"/></svg>
     </div>
     <div class="hero-copy">
       <div class="hero-kicker">Earth observation · Somalia · 2001–2025</div>
